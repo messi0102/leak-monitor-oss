@@ -68,52 +68,27 @@ def build_queries(keywords: list, filetypes: list) -> list:
         queries.append((f'"{kw}" password OR token OR secret OR apikey', kw, "credential"))
 
     # ── CSDN 定向监控 ──────────────────────────────────────────────────────
-    # CSDN 是最大中文开发者社区，外包开发者频繁发布含凭证的配置片段
-    # 只针对核心词，避免查询数量暴增
-    CSDN_KEYWORDS = ["数字重庆", "渝快政", "渝快办", "bigdatacq.com", "cq.gov.cn"]
-    for kw in CSDN_KEYWORDS:
-        if kw in keywords:
-            queries.append((f'"{kw}" site:csdn.net', kw, "csdn"))
-            queries.append((f'"{kw}" password site:csdn.net', kw, "csdn_cred"))
+    for kw in keywords:
+        queries.append((f'"{kw}" site:csdn.net', kw, "csdn"))
+        queries.append((f'"{kw}" password site:csdn.net', kw, "csdn_cred"))
 
     # ── OSS/COS 公开桶监控 ─────────────────────────────────────────────────
-    # 阿里云 OSS / 腾讯 COS 配置错误桶，通过 SearXNG 搜索已被索引的桶 URL
-    OSS_KEYWORDS = ["数字重庆", "渝快政", "cq.gov.cn", "bigdatacq.com"]
-    for kw in OSS_KEYWORDS:
-        if kw in keywords:
-            queries.append((f'"{kw}" site:oss.aliyuncs.com', kw, "oss"))
-            queries.append((f'"{kw}" site:myqcloud.com', kw, "cos"))
+    for kw in keywords:
+        queries.append((f'"{kw}" site:oss.aliyuncs.com', kw, "oss"))
+        queries.append((f'"{kw}" site:myqcloud.com', kw, "cos"))
 
     # ── 语雀知识库泄露监控 ────────────────────────────────────────────────
-    # 语雀是阿里系内部知识库工具，政府 IT 团队广泛使用，页面经常误设为公开
-    # 重点搜索接口文档、部署手册、配置信息
-    YUQUE_KEYWORDS = ["数字重庆", "渝快政", "渝快办", "bigdatacq.com", "cq.gov.cn",
-                      "山城链", "基层智治", "重庆数据资源"]
-    for kw in YUQUE_KEYWORDS:
-        if kw in keywords:
-            queries.append((f'"{kw}" site:yuque.com', kw, "yuque"))
-
-    # 语雀高价值定向：接口文档/部署手册类
-    queries += [
-        ('"数字重庆" "接口文档" site:yuque.com',  "数字重庆", "yuque"),
-        ('"渝快政" "部署" site:yuque.com',         "渝快政",   "yuque"),
-        ('"bigdatacq" site:yuque.com',              "bigdatacq","yuque"),
-        ('"cq.gov.cn" password site:yuque.com',    "cq.gov.cn","yuque"),
-    ]
+    for kw in keywords:
+        queries.append((f'"{kw}" site:yuque.com', kw, "yuque"))
 
     # ── 知乎/简书技术文章 ─────────────────────────────────────────────────
-    # 外包开发者发技术文章时有时直接贴真实配置
-    BLOG_KEYWORDS = ["数字重庆", "渝快政", "bigdatacq.com"]
-    for kw in BLOG_KEYWORDS:
-        if kw in keywords:
-            queries.append((f'"{kw}" site:zhihu.com', kw, "blog"))
-            queries.append((f'"{kw}" site:jianshu.com', kw, "blog"))
+    for kw in keywords:
+        queries.append((f'"{kw}" site:zhihu.com', kw, "blog"))
+        queries.append((f'"{kw}" site:jianshu.com', kw, "blog"))
 
     # ── 微信公众号 ────────────────────────────────────────────────────────
-    queries += [
-        ('"bigdatacq.com" site:mp.weixin.qq.com',  "bigdatacq", "wechat"),
-        ('"渝快政" "接口" site:mp.weixin.qq.com',   "渝快政",    "wechat"),
-    ]
+    for kw in keywords:
+        queries.append((f'"{kw}" site:mp.weixin.qq.com', kw, "wechat"))
 
     return queries
 
@@ -162,7 +137,7 @@ LEAK_SIGNALS = re.compile(
 def keyword_present(result: dict, keyword: str) -> bool:
     """
     核验关键词真的出现在标题或摘要中，防止 SearXNG 对中文词分词导致的误命中。
-    例：搜 "数字重庆" 时，结果里必须真的含 "数字重庆" 这个词组。
+    例：搜 "your-keyword" 时，结果里必须真的含 "your-keyword" 这个词组。
     """
     text = (result.get("title", "") + " " + result.get("content", "")).lower()
     return keyword.lower() in text
@@ -222,7 +197,7 @@ def static_filter(result: dict, query_type: str, keyword: str = "") -> tuple:
 
 
 # ── 第二层：AI 语义分析 ───────────────────────────────────────────────────────
-AI_PROMPT = """你是一名资深网络安全审计专家，负责"数字重庆"政务系统的敏感信息泄露监控。
+AI_PROMPT = """你是一名资深网络安全审计专家，负责监控目标系统的敏感信息泄露。
 
 分析以下搜索结果，判断是否存在真实的泄露风险。
 

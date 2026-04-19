@@ -7,8 +7,8 @@
 CSDN、知乎、博客、论坛时，就会被搜索引擎索引，形成可监测的信号。
 
 查询示例：
-  "pan.baidu.com/s/" "数字重庆"   → 找包含百度网盘链接的页面
-  "aliyundrive.com/s/" "渝快政"   → 找包含阿里云盘链接的页面
+  "pan.baidu.com/s/" "your-keyword"   → 找包含百度网盘链接的页面
+  "aliyundrive.com/s/" "your-keyword" → 找包含阿里云盘链接的页面
 
 覆盖平台：百度网盘、阿里云盘、夸克网盘、天翼云盘、蓝奏云、坚果云
 """
@@ -98,39 +98,18 @@ def extract_pan_links(text: str) -> list:
 #   B. 中文专有词 + 阿里/夸克  → 这些平台分享不需要提取码
 #   C. 域名/英文词 + 文件分享  → 覆盖技术论坛上的分享
 
-_QUERIES = [
-    # ── A: 中文核心词 + 提取码（百度网盘专有信号）────────────────────────
-    ('"数字重庆" "提取码"',          "数字重庆", "百度网盘"),
-    ('"渝快政" "提取码"',            "渝快政",   "百度网盘"),
-    ('"渝快办" "提取码"',            "渝快办",   "百度网盘"),
-    ('"山城链" "提取码"',            "山城链",   "百度网盘"),
-    ('"基层智治" "重庆" "提取码"',   "基层智治", "百度网盘"),
-    ('"城市感知" "重庆" "提取码"',   "城市感知", "百度网盘"),
-    ('"三级治理" "重庆" "提取码"',   "三级治理", "百度网盘"),
-    ('"一表通" "重庆" "提取码"',     "一表通",   "百度网盘"),
-    ('"密码云" "重庆" "提取码"',     "密码云",   "百度网盘"),
-    ('"重庆市数据资源管理系统" "提取码"', "DRS",  "百度网盘"),
-    ('"重庆数据资源" "提取码"',      "重庆数据资源", "百度网盘"),
-
-    # ── B: 中文核心词 + 阿里/夸克分享链接（无提取码，直接跳转）──────────
-    ('"数字重庆" "aliyundrive.com"',  "数字重庆", "阿里云盘"),
-    ('"渝快政" "aliyundrive.com"',    "渝快政",   "阿里云盘"),
-    ('"数字重庆" "alipan.com"',       "数字重庆", "阿里云盘"),
-    ('"渝快政" "pan.quark.cn"',       "渝快政",   "夸克网盘"),
-    ('"数字重庆" "pan.quark.cn"',     "数字重庆", "夸克网盘"),
-
-    # ── C: 域名/英文词 + 文件分享上下文 ────────────────────────────────
-    ('"cq.gov.cn" "提取码"',          "cq.gov.cn",  "百度网盘"),
-    ('"bigdatacq.com" "提取码"',      "bigdatacq",  "百度网盘"),
-    ('"bigdatacq.com" "aliyundrive"', "bigdatacq",  "阿里云盘"),
-
-    # ── D: 百度文库（wenku）直接搜索内部文档 ────────────────────────────
-    # 文库里可能有人上传了内部 PPT/Word/PDF
-    ('"数字重庆" site:wenku.baidu.com',     "数字重庆", "百度文库"),
-    ('"渝快政" site:wenku.baidu.com',        "渝快政",   "百度文库"),
-    ('"数字重庆" "内部" site:wenku.baidu.com', "数字重庆", "百度文库"),
-    ('"数字重庆" "方案" site:wenku.baidu.com', "数字重庆", "百度文库"),
-]
+def _build_queries(cfg: dict) -> list:
+    """从 config.yaml cloudpan.keywords 动态生成查询组合"""
+    keywords = cfg.get("cloudpan", {}).get("keywords", [])
+    queries = []
+    for kw in keywords:
+        q = f'"{kw}"'
+        queries.append((f'{q} "提取码"',        kw, "百度网盘"))
+        queries.append((f'{q} "aliyundrive.com"', kw, "阿里云盘"))
+        queries.append((f'{q} "alipan.com"',      kw, "阿里云盘"))
+        queries.append((f'{q} "pan.quark.cn"',    kw, "夸克网盘"))
+        queries.append((f'{q} site:wenku.baidu.com', kw, "百度文库"))
+    return queries
 
 
 # ── SearXNG 搜索 ──────────────────────────────────────────────────────────────
@@ -151,10 +130,10 @@ def searxng_search(query: str) -> list:
 
 
 # ── AI 语义分析 ───────────────────────────────────────────────────────────────
-AI_PROMPT = """你是一名网络安全专家，负责"数字重庆"政务系统的信息泄露监控。
+AI_PROMPT = """你是一名网络安全专家，负责监控目标系统的信息泄露。
 
-以下是在互联网上发现的一个网页，其中同时包含政务关键词和云盘分享链接。
-请判断该网盘分享是否可能包含政务系统的敏感文件（内部文档、源码、配置等）。
+以下是在互联网上发现的一个网页，其中同时包含监控关键词和云盘分享链接。
+请判断该网盘分享是否可能包含目标系统的敏感文件（内部文档、源码、配置等）。
 
 页面信息：
 - URL: {url}
@@ -165,7 +144,7 @@ AI_PROMPT = """你是一名网络安全专家，负责"数字重庆"政务系统
 - 提取到的分享链接: {pan_links}
 
 判断标准：
-1. 分享标题/描述是否明确涉及重庆政务系统文件
+1. 分享标题/描述是否明确涉及目标系统内部文件
 2. 是否为公开教程/测试资料（排除）
 3. 风险等级：
    P0 = 分享链接明确标注含政务系统源码/配置/凭证
@@ -252,9 +231,11 @@ def has_share_signal(title: str, snippet: str) -> bool:
 
 # ── 单轮扫描 ──────────────────────────────────────────────────────────────────
 def run_once(seen: set) -> set:
+    cfg = load_config()
+    queries = _build_queries(cfg)
     stats = {"queries": 0, "results": 0, "pan_hits": 0, "alerted": 0}
 
-    for query, keyword, pan_name in _QUERIES:
+    for query, keyword, pan_name in queries:
         stats["queries"] += 1
         results = searxng_search(query)
         stats["results"] += len(results)
@@ -328,7 +309,7 @@ def main():
     interval_h = cfg.get("cloudpan", {}).get("interval_hours", 12)
 
     print(f"[{ts()}] CloudPan monitor started")
-    print(f"[{ts()}] Queries: {len(_QUERIES)}, interval: {interval_h}h")
+    print(f"[{ts()}] interval: {interval_h}h")
     print(f"[{ts()}] AI: on ({ai_client.active_model()})")
 
     while True:

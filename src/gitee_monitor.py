@@ -89,17 +89,13 @@ def _build_queries():
         # 凭证词组合
         for term in _CRED_TERMS:
             queries.append((f"{kw} {term}", tag, "credential"))
-        # 配置文件（仅中文全词，不加英文缩写）
-        if not any(x in kw for x in ["ykz", "ykb", "yukui", "bigdatacq", "cq.gov", "IRS", "DRS", "1361"]):
+        # 配置文件（短词/缩写跳过，避免海量噪音）
+        if len(kw) >= 4 and not kw.startswith('"'):
             for ext in ("yml", "yaml", ".env", "properties", "conf"):
                 queries.append((f"{kw} {ext}", tag, "config"))
-    # 固定架构特征词
-    queries += [
-        ("uc-openplatform.bigdatacq.com", "bigdatacq",  "architecture"),
-        ("cqql-mp-platform",              "cqql-mp",    "architecture"),
-        ("chongqing.gov.cn password",     "cq.gov.cn",  "credential"),
-        ("重庆政务 password",              "重庆政务",   "credential"),
-    ]
+    # 从配置文件读取额外固定查询
+    for q, tag, qtype in _load_extra_queries():
+        queries.append((q, tag, qtype))
     return queries
 
 
@@ -176,7 +172,7 @@ def static_filter(file_path: str, content: str, stars: int, forks: int, is_fork:
 
 
 # ── AI 语义分析 ───────────────────────────────────────────────────────────────
-AI_PROMPT = """你是一名资深网络安全审计专家，负责"数字重庆"政务系统的敏感信息泄露监控。
+AI_PROMPT = """你是一名资深网络安全审计专家，负责监控目标系统的敏感信息泄露。
 
 分析以下 Gitee 代码/文档片段，判断是否存在真实的泄露风险。
 
@@ -192,7 +188,7 @@ AI_PROMPT = """你是一名资深网络安全审计专家，负责"数字重庆"
 
 分析标准：
 1. 排除示例/测试/占位符（如 YOUR_KEY_HERE、123456、abcdef）
-2. 判断是否明确涉及重庆政务外网系统（非仅提及关键词）
+2. 判断是否明确涉及目标系统（非仅提及关键词）
 3. 风险等级：P0=生产凭证/密钥；P1=内网拓扑/建设方案；P2=内部接口文档；P3=仅提及关键词
 
 仅返回 JSON，不要其他内容：

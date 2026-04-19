@@ -82,12 +82,14 @@ def _build_queries():
             queries.append((f"{kw} {term}", tag, "credential"))
         for ext in ("yml", "yaml", ".env", "properties", "conf"):
             queries.append((f"{kw} {ext}", tag, "config"))
-    # 固定架构特征
-    queries += [
-        ("uc-openplatform.bigdatacq.com", "bigdatacq",  "architecture"),
-        ("cqql-mp-platform",              "cqql-mp",    "architecture"),
-        ("重庆市数据资源管理系统",          "重庆数据资源","document"),
-    ]
+    # 从配置文件读取额外固定查询
+    try:
+        with open(CFG_PATH) as f:
+            eqs = yaml.safe_load(f).get("codeup", {}).get("extra_queries", [])
+        for q in eqs:
+            queries.append((q.get("query",""), q.get("tag","custom"), q.get("type","custom")))
+    except Exception:
+        pass
     return queries
 
 SEARCH_QUERIES = _build_queries()
@@ -118,7 +120,7 @@ def static_filter(file_path: str, content: str) -> tuple:
 
 
 # ── AI 语义分析 ───────────────────────────────────────────────────────────────
-AI_PROMPT = """你是一名资深网络安全审计专家，负责"数字重庆"政务系统的敏感信息泄露监控。
+AI_PROMPT = """你是一名资深网络安全审计专家，负责监控目标系统的敏感信息泄露。
 
 分析以下 Codeup (阿里云云效) 代码/文档片段，判断是否存在真实的泄露风险。
 
@@ -134,7 +136,7 @@ AI_PROMPT = """你是一名资深网络安全审计专家，负责"数字重庆"
 分析标准：
 1. 排除示例/测试/占位符（如 YOUR_KEY_HERE、123456、abcdef）
 2. 重点关注阿里云 AccessKey（LTAI 前缀）、数据库连接串、内网接口地址
-3. 判断是否明确涉及重庆政务外网系统
+3. 判断是否明确涉及目标系统
 4. 风险等级：P0=生产凭证/AK；P1=内网拓扑/建设方案；P2=内部接口文档；P3=仅提及关键词
 
 仅返回 JSON，不要其他内容：

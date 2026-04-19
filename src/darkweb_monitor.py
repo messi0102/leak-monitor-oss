@@ -198,15 +198,15 @@ def run_once(cfg: dict, seen: set) -> set:
         print(f"[{ts()}] {source}: {matched} new matches")
 
     # ── SearXNG Search（含 HIBP 相关查询，替代被封的 HIBP RSS）──
-    base_queries = [
-        'site:haveibeenpwned.com breach china',
-        'site:haveibeenpwned.com breach chongqing',
-        '"chongqing" data leak',
-        '"chongqing" database breach',
-        '"cq.gov.cn" breach',
-        '"chinese government" database hacked',
-        '"china" data breach 2026',
-    ]
+    domains  = dw.get("domains", [])
+    keywords = dw.get("keywords", [])
+    base_queries = []
+    for d in domains:
+        base_queries.append(f'site:haveibeenpwned.com breach "{d}"')
+        base_queries.append(f'"{d}" breach')
+    for kw in keywords:
+        base_queries.append(f'"{kw}" data leak')
+        base_queries.append(f'"{kw}" database breach')
 
     print(f"[{ts()}] Running SearXNG fallback searches...")
     for q in base_queries:
