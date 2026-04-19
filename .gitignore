@@ -1,0 +1,25 @@
+# 真实配置（含关键词和密钥，绝不提交）
+.env
+config/config.yaml
+
+# 运行时数据
+data/
+*.json
+*.log
+
+# Telegram 会话
+*.session
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/

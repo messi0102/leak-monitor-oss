@@ -1,0 +1,7 @@
+pyyaml>=6.0
+requests[socks]>=2.31
+telethon>=1.36
+beautifulsoup4>=4.12
+aiohttp>=3.9
+flask>=3.0
+psycopg2-binary>=2.9

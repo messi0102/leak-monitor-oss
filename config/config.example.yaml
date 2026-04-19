@@ -1,0 +1,238 @@
+# leak-monitor configuration example
+# Copy to config.yaml and fill in your values
+# After editing: docker compose restart
+
+# ── Alert channels — configure any combination ────────────────────────────────
+alert:
+
+  # ── Global ──────────────────────────────────────────────────────────────────
+
+  # Telegram Bot — get token from @BotFather, chat_id from @userinfobot
+  telegram:
+    bot_token: ""
+    chat_id: ""
+
+  # Email (SMTP)
+  email:
+    smtp_host: "smtp.163.com"       # or smtp.gmail.com / smtp.qq.com / etc.
+    smtp_port: 587
+    username: ""
+    password: ""
+    to: "security@yourcompany.com"
+
+  # Generic webhook (Slack / Discord / custom JSON)
+  webhook:
+    url: ""
+    format: "slack"                 # slack | discord | generic
+
+  # ── China domestic ──────────────────────────────────────────────────────────
+
+  # 钉钉自定义机器人
+  # 机器人管理 → 安全设置 → 加签，将密钥填入 secret（可选但推荐）
+  dingtalk:
+    webhook: ""                     # https://oapi.dingtalk.com/robot/send?access_token=...
+    secret: ""                      # 加签密钥（以 SEC 开头），留空则不验签
+
+  # 飞书自定义机器人
+  feishu:
+    webhook: ""                     # https://open.feishu.cn/open-apis/bot/v2/hook/...
+
+  # 企业微信群机器人
+  wecom:
+    webhook: ""                     # https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...
+
+  # Server酱（推送到微信）— 从 https://sct.ftqq.com 获取 SendKey
+  serverchan:
+    send_key: ""                    # SCT... 开头的 SendKey
+
+  # Bark（iOS 推送）— 从 App Store 安装 Bark，复制设备 Key
+  bark:
+    key: ""                         # 设备 Key
+    server: "https://api.day.app"   # 自建 Bark 服务器时修改此项
+
+# ── GitHub code search ────────────────────────────────────────────────────────
+github:
+  interval_hours: 6
+
+  # keyword:     GitHub search term (wrap in quotes for exact match)
+  # tag:         label shown in alert title
+  # need_anchor: append anchor_word to narrow context (useful for short/ambiguous terms)
+  # anchor_word: context word appended when need_anchor is true
+  keywords:
+    - keyword: '"your-system-name"'
+      tag: "SystemName"
+      need_anchor: false
+    - keyword: '"your-domain.com"'
+      tag: "Domain"
+      need_anchor: false
+    - keyword: '"short-abbr"'
+      tag: "Abbr"
+      need_anchor: true
+      anchor_word: "your-company"
+
+  # Fixed queries that bypass the keyword builder (full GitHub search syntax)
+  # type: credential / document / architecture
+  extra_queries:
+    - query: '"specific-internal-domain.com"'
+      tag: "InternalDomain"
+      type: "architecture"
+
+  # File extensions appended as extension: filters for document-type queries
+  doc_extensions:
+    - pdf
+    - docx
+    - md
+    - xlsx
+
+# ── Gitee code search ─────────────────────────────────────────────────────────
+gitee:
+  interval_hours: 6
+
+  keywords:
+    - keyword: "your-system-name"
+      tag: "SystemName"
+    - keyword: "your-domain.com"
+      tag: "Domain"
+
+  extra_queries:
+    - query: "internal-domain.com"
+      tag: "InternalDomain"
+      type: "architecture"
+
+# ── Alibaba Codeup code search ────────────────────────────────────────────────
+codeup:
+  interval_hours: 6
+
+  keywords:
+    - keyword: "your-system-name"
+      tag: "SystemName"
+    - keyword: "your-domain.com"
+      tag: "Domain"
+
+# ── Network asset exposure (FOFA / Quake / Shodan) ────────────────────────────
+# Rules run on every platform for which you have an API key.
+# query_fofa / query_quake / query_shodan — fill the ones you need; others are skipped.
+
+asset_queries:
+  - query_fofa:   'domain="your-domain.com" && protocol="mongodb"'
+    query_quake:  'domain:"your-domain.com" AND service:"mongodb"'
+    query_shodan: 'hostname:"your-domain.com" product:"MongoDB"'
+    risk_type: "Database Exposed"
+    default_risk: "P0"
+
+  - query_fofa:   'domain="your-domain.com" && protocol="redis"'
+    query_quake:  'domain:"your-domain.com" AND service:"redis"'
+    query_shodan: 'hostname:"your-domain.com" product:"Redis"'
+    risk_type: "Database Exposed"
+    default_risk: "P0"
+
+  - query_fofa:   'domain="your-domain.com" && protocol="elasticsearch"'
+    query_quake:  'domain:"your-domain.com" AND service:"elasticsearch"'
+    query_shodan: 'hostname:"your-domain.com" product:"Elastic"'
+    risk_type: "Database Exposed"
+    default_risk: "P0"
+
+  - query_fofa:   'domain="your-domain.com" && title="Swagger UI"'
+    query_quake:  'domain:"your-domain.com" AND title:"Swagger UI"'
+    query_shodan: 'hostname:"your-domain.com" http.title:"Swagger UI"'
+    risk_type: "API Docs Exposed"
+    default_risk: "P1"
+
+  - query_fofa:   'domain="your-domain.com" && title="Admin"'
+    query_quake:  'domain:"your-domain.com" AND title:"Admin"'
+    query_shodan: 'hostname:"your-domain.com" http.title:"Admin"'
+    risk_type: "Admin Panel Exposed"
+    default_risk: "P1"
+
+  - query_fofa:   'cert="your-domain.com"'
+    query_quake:  'cert:"your-domain.com"'
+    query_shodan: 'ssl.cert.subject.cn:"your-domain.com"'
+    risk_type: "Certificate Asset"
+    default_risk: "P2"
+
+fofa:
+  interval_hours: 24
+  size: 100          # max 100 for free tier
+
+quake:
+  interval_hours: 24
+  size: 10
+
+shodan:
+  interval_hours: 24
+  size: 100
+
+# ── Yuque knowledge base ──────────────────────────────────────────────────────
+yuque:
+  interval_hours: 6
+
+  keywords:
+    - ["your-system-name", "SystemName"]
+    - ["your-domain.com", "Domain"]
+
+# ── npm / PyPI registry ───────────────────────────────────────────────────────
+npm:
+  interval_hours: 24
+
+  keywords:
+    - "your-system-name"
+    - "your-domain.com"
+
+# ── Pastebin ──────────────────────────────────────────────────────────────────
+pastebin:
+  interval_seconds: 300
+
+  keywords:
+    - "your-system-name"
+    - "your-domain.com"
+
+# ── Google / SearXNG dork monitor ─────────────────────────────────────────────
+google:
+  interval_hours: 12
+  daily_query_limit: 80
+
+  core_keywords:
+    - "your-system-name"
+    - "your-domain.com"
+
+  filetypes:
+    - pdf
+    - docx
+    - xlsx
+
+# ── Cloud storage leak monitor ────────────────────────────────────────────────
+cloudpan:
+  interval_hours: 12
+
+  keywords:
+    - "your-system-name"
+    - "your-domain.com"
+
+# ── Telegram channel monitor ──────────────────────────────────────────────────
+telegram:
+  # Get api_id and api_hash from https://my.telegram.org/apps
+  api_id: ""
+  api_hash: ""
+  phone: ""      # e.g. +13105550123
+
+  # Channel usernames to monitor (without @)
+  channels:
+    - "Dumpeddata"
+    - "LeakBase"
+    - "databreaches"
+
+  keywords:
+    - "your-system-name"
+    - "your-domain.com"
+
+# ── Dark web / breach intel ───────────────────────────────────────────────────
+darkweb:
+  interval_hours: 24
+
+  # Domains to check against HaveIBeenPwned
+  domains:
+    - "your-domain.com"
+
+  keywords:
+    - "your-system-name"
+    - "your-domain.com"

@@ -1,0 +1,232 @@
+x-monitor-base: &monitor-base
+  build: .
+  image: leak-monitor-oss:latest
+  restart: unless-stopped
+  env_file: .env
+  networks: [leak-net]
+  extra_hosts: [host.docker.internal:host-gateway]
+
+x-kimi-vol: &kimi-vol "${KIMI_CREDS_FILE:-/dev/null}:/kimi/kimi-code.json:ro"
+
+services:
+
+  # ── Database ──────────────────────────────────────────────────────────────
+  leak-db:
+    image: postgres:16-alpine
+    container_name: leak-db-oss
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: leakmonitor
+      POSTGRES_USER: leak
+      POSTGRES_PASSWORD: leak
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leak -d leakmonitor"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [leak-net]
+
+  # ── Tor proxy (optional) ──────────────────────────────────────────────────
+  tor:
+    image: dperson/torproxy:latest
+    container_name: leak-tor-oss
+    restart: unless-stopped
+    networks: [leak-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sx socks5h://localhost:9050 https://check.torproject.org/api/ip | grep -q '\"IsTor\":true'"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+
+  # ── SearXNG ───────────────────────────────────────────────────────────────
+  searxng:
+    image: searxng/searxng:latest
+    container_name: leak-searxng-oss
+    restart: unless-stopped
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    networks: [leak-net]
+
+  # ── GitHub monitor ────────────────────────────────────────────────────────
+  smart-monitor:
+    <<: *monitor-base
+    container_name: leak-smart-oss
+    command: python3 /app/src/smart_github_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    ports:
+      - "127.0.0.1:18082:8080"
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── Gitee monitor ─────────────────────────────────────────────────────────
+  gitee-monitor:
+    <<: *monitor-base
+    container_name: leak-gitee-oss
+    command: python3 /app/src/gitee_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── Codeup monitor ────────────────────────────────────────────────────────
+  codeup-monitor:
+    <<: *monitor-base
+    container_name: leak-codeup-oss
+    command: python3 /app/src/codeup_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── Asset monitor (FOFA + Quake + Shodan) ────────────────────────────────
+  asset-monitor:
+    <<: *monitor-base
+    container_name: leak-asset-oss
+    command: python3 /app/src/asset_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── Yuque monitor ─────────────────────────────────────────────────────────
+  yuque-monitor:
+    <<: *monitor-base
+    container_name: leak-yuque-oss
+    command: python3 /app/src/yuque_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── npm / PyPI monitor ────────────────────────────────────────────────────
+  npm-monitor:
+    <<: *monitor-base
+    container_name: leak-npm-oss
+    command: python3 /app/src/npm_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── Pastebin monitor ──────────────────────────────────────────────────────
+  pastebin-monitor:
+    <<: *monitor-base
+    container_name: leak-pastebin-oss
+    command: python3 /app/src/pastebin_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+  # ── Google / SearXNG monitor ──────────────────────────────────────────────
+  google-monitor:
+    <<: *monitor-base
+    container_name: leak-google-oss
+    command: python3 /app/src/google_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+      searxng: {condition: service_started}
+
+  # ── Cloud storage monitor ─────────────────────────────────────────────────
+  cloudpan-monitor:
+    <<: *monitor-base
+    container_name: leak-cloudpan-oss
+    command: python3 /app/src/cloudpan_monitor.py
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+      searxng: {condition: service_started}
+
+  # ── Telegram monitor (opt-in) ─────────────────────────────────────────────
+  telegram-monitor:
+    <<: *monitor-base
+    container_name: leak-telegram-oss
+    command: python3 /app/src/telegram_monitor.py
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    profiles: [telegram]
+
+  # ── Dark web monitor ──────────────────────────────────────────────────────
+  darkweb-monitor:
+    <<: *monitor-base
+    container_name: leak-darkweb-oss
+    command: python3 /app/src/darkweb_monitor.py
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on: [tor, searxng]
+
+  # ── Daily report ──────────────────────────────────────────────────────────
+  daily-report:
+    <<: *monitor-base
+    container_name: leak-daily-report-oss
+    command: >
+      sh -c 'while true; do
+        now=$$(date +%H%M);
+        if [ "$$now" = "0900" ]; then
+          python3 /app/src/daily_report.py;
+          sleep 61;
+        fi;
+        sleep 30;
+      done'
+    environment:
+      - DB_DSN=host=leak-db port=5432 dbname=leakmonitor user=leak password=leak
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - *kimi-vol
+    depends_on:
+      leak-db: {condition: service_healthy}
+
+volumes:
+  db_data:
+
+networks:
+  leak-net:
+    driver: bridge

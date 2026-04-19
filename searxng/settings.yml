@@ -1,0 +1,33 @@
+# SearXNG settings for leak-monitor
+# Minimal config: enable JSON output, no rate limits on loopback
+
+use_default_settings: true
+
+server:
+  secret_key: "change-me-to-a-random-string"
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "en"
+  formats:
+    - html
+    - json
+
+engines:
+  - name: google
+    engine: google
+    shortcut: g
+
+  - name: bing
+    engine: bing
+    shortcut: b
+
+outgoing:
+  request_timeout: 15.0
+  max_request_timeout: 30.0
+  useragent_suffix: ""
+  pool_connections: 100
+  pool_maxsize: 20
